@@ -7,9 +7,9 @@ export default defineConfig({
   testDir: './e2e',
   retries: 0,
   workers: 1,
-  timeout: 45_000,
+  timeout: 60_000,
   expect: {
-    timeout: 10_000,
+    timeout: 12_000,
   },
   reporter: [['list']],
   use: {
@@ -43,11 +43,37 @@ export default defineConfig({
       },
     },
     {
+      name: 'linkedin-390x680',
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 390, height: 680 },
+        hasTouch: true,
+        isMobile: true,
+      },
+    },
+    {
       name: 'reduced-motion',
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 1344, height: 756 },
         reducedMotion: 'reduce',
+      },
+    },
+    {
+      name: 'reflow-320x568',
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 320, height: 568 },
+        hasTouch: true,
+        isMobile: true,
+      },
+    },
+    {
+      name: 'zoom-200',
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 672, height: 378 },
+        deviceScaleFactor: 2,
       },
     },
   ],

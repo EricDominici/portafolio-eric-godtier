@@ -1,0 +1,136 @@
+/* ==========================================================================
+   El Continuo — Tokens Ópticos oklch() Calibrados (WCAG 2.2 AA/AAA + APCA)
+   ========================================================================== */
+
+:root {
+  /* Territorio (Escalas 0 y 1 — base mesópica cálida, nunca #000000) */
+  --surface-territory: oklch(19.61% 0.0042 84.6); /* #161513 */
+  --surface-water: oklch(17.2% 0.004 84.0); /* #121110 */
+  --surface-sanctuary: oklch(21.5% 0.005 84.0); /* #1B1917 Dark Editorial */
+  --surface-elevated: oklch(24.5% 0.006 83.5); /* #22201D */
+  --surface-border: color-mix(in oklch, oklch(92.72% 0.0178 81.3) 14%, transparent);
+  --surface-border-strong: color-mix(in oklch, oklch(92.72% 0.0178 81.3) 28%, transparent);
+
+  /* Tinta calibrada APCA en Dark Editorial */
+  --ink-primary: oklch(92.72% 0.0178 81.3); /* #EDE6DA · Lc -91.3 */
+  --ink-secondary: oklch(84% 0.014 82); /* #CFCAC1 · Lc -73.9 */
+  --ink-muted: oklch(78% 0.014 82); /* #BCB7AE · Lc -62.9 */
+
+  /* Luz rasante Monet y pigmentos minerales de las 4 mesetas */
+  --accent-monet: oklch(80.5% 0.088 76); /* #D9B682 */
+  --plateau-m1: oklch(65.5% 0.115 52); /* #C87D55 Bronce */
+  --plateau-m2: oklch(64.5% 0.105 252); /* #5E8FC9 Cobalto Pizarra */
+  --plateau-m3: oklch(68.5% 0.115 66); /* #C98B4B Terracota */
+  --plateau-m4: oklch(65.5% 0.075 302); /* #9A85B8 Malva Niebla */
+
+  /* Duraciones */
+  --ramp-photopic: 750ms;
+  --transition-fast: 160ms;
+  --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Modo Papel — Polaridad positiva con suavizado asimétrico (auto en light) */
+[data-reading-mode='paper'] {
+  --surface-sanctuary: oklch(92.72% 0.0178 81.3); /* #EDE6DA */
+  --surface-elevated: oklch(88.8% 0.016 81.5); /* #E2D9C9 */
+  --surface-border: color-mix(in oklch, oklch(19.61% 0.0042 84.6) 15%, transparent);
+  --surface-border-strong: color-mix(in oklch, oklch(19.61% 0.0042 84.6) 32%, transparent);
+
+  --ink-primary: oklch(19.61% 0.0042 84.6); /* #161513 · Lc +90.6 */
+  --ink-secondary: oklch(35% 0.014 82); /* #3E3A32 · Lc +81.8 */
+  --ink-muted: oklch(51% 0.014 82); /* #6A655D · Lc +64.6 */
+  --accent-monet: oklch(54% 0.105 64); /* Dorado tostado legible sobre papel */
+
+  -webkit-font-smoothing: auto;
+  -moz-osx-font-smoothing: auto;
+}
+
+/* Suavizado asimétrico en oscuro para eliminar halación sobre serifs */
+.surface-dark-editorial {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Rampa fotópica de 750ms para transición Dark Editorial <-> Modo Papel */
+.folio-ramp {
+  background-color: var(--surface-sanctuary);
+  color: var(--ink-primary);
+  transition:
+    background-color var(--ramp-photopic) var(--ease-editorial),
+    color var(--ramp-photopic) var(--ease-editorial),
+    border-color var(--ramp-photopic) var(--ease-editorial);
+}
+
+/* Fallback crossfade < 180ms para entradas de Santuario sin ViewTransition */
+@keyframes sanctuary-fade-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.sanctuary-enter {
+  animation: sanctuary-fade-in var(--transition-fast) var(--ease-editorial) both;
+}
+
+/* Reglas tipográficas de lectura editorial */
+.prose-editorial {
+  font-family: var(--font-newsreader), Georgia, Cambria, 'Times New Roman', serif;
+  font-optical-sizing: auto;
+  max-width: 62ch;
+  line-height: 1.58;
+  text-wrap: pretty;
+}
+
+.prose-editorial h2,
+.prose-editorial h3 {
+  font-family: var(--font-instrument-serif), Georgia, serif;
+  color: var(--ink-primary);
+  text-wrap: balance;
+  margin-top: 1.75em;
+  margin-bottom: 0.6em;
+}
+
+.prose-editorial p {
+  color: var(--ink-secondary);
+  margin-bottom: 1.15em;
+}
+
+.prose-editorial a {
+  color: var(--accent-monet);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.prose-editorial blockquote {
+  border-left: 2px solid var(--accent-monet);
+  padding-left: 1rem;
+  font-style: italic;
+  color: var(--ink-primary);
+  margin: 1.5em 0;
+}
+
+.mono-tabular {
+  font-family: var(--font-ibm-plex-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Respeto estricto a prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ramp-photopic: 0ms;
+    --transition-fast: 0ms;
+  }
+
+  .folio-ramp {
+    transition: none;
+  }
+
+  .sanctuary-enter {
+    animation: none;
+  }
+}

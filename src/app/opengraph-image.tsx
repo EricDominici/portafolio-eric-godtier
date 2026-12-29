@@ -1,6 +1,6 @@
 import { ImageResponse } from 'next/og';
 
-export const alt = 'Eric Dominici — Product Engineer & Agile Architect';
+export const alt = 'Eric Dominici — El Continuo';
 export const size = {
   width: 1200,
   height: 630,
@@ -18,9 +18,9 @@ export default function OpenGraphImage() {
           flexDirection: 'column',
           justifyContent: 'space-between',
           padding: '72px 80px',
-          backgroundColor: '#050505',
-          color: '#ffffff',
-          border: '2px solid rgba(255,255,255,0.12)',
+          background:
+            'linear-gradient(180deg, #4b4944 0%, #9b8c76 37%, #1b1917 38%, #161513 100%)',
+          color: '#EDE6DA',
         }}
       >
         <div
@@ -28,51 +28,52 @@ export default function OpenGraphImage() {
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            fontSize: 20,
+            fontSize: 18,
             letterSpacing: '0.24em',
-            color: '#00F0FF',
+            color: '#EDE6DA',
           }}
         >
-          <span>ERICDOMINICI.COM</span>
-          <span style={{ color: '#FF5A00' }}>PRODUCT · ENGINEERING · AI</span>
+          <span>00 · EL MIRADOR</span>
+          <span style={{ color: '#D9B682' }}>ERICDOMINICI.COM</span>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
           <div
             style={{
-              fontSize: 96,
-              fontWeight: 700,
-              letterSpacing: '-0.04em',
-              lineHeight: 0.95,
+              fontSize: 88,
+              fontWeight: 400,
+              letterSpacing: '-0.02em',
+              lineHeight: 1.0,
+              color: '#EDE6DA',
             }}
           >
-            ERIC DOMINICI
+            Eric Dominici
           </div>
           <div
             style={{
-              fontSize: 32,
-              color: 'rgba(255,255,255,0.72)',
-              maxWidth: 920,
-              lineHeight: 1.35,
+              fontSize: 28,
+              color: '#CFCAC1',
+              maxWidth: 880,
+              lineHeight: 1.38,
             }}
           >
-            Transformando caos técnico y operativo en sistemas predecibles y
-            productos de alto rendimiento.
+            Sistemas que no pueden fallar. Una mente que se niega a vivir en una
+            sola disciplina.
           </div>
         </div>
 
         <div
           style={{
             display: 'flex',
-            gap: 32,
-            fontSize: 20,
-            color: 'rgba(255,255,255,0.5)',
+            gap: 28,
+            fontSize: 18,
+            color: '#D9B682',
             letterSpacing: '0.16em',
           }}
         >
-          <span>[ 18 PROYECTOS ]</span>
-          <span>[ 4+ ROLES ]</span>
-          <span>[ 5+ AÑOS IMPACTO ]</span>
+          <span>18 SISTEMAS VERIFICADOS</span>
+          <span>·</span>
+          <span>PRODUCT ENGINEERING &amp; AI</span>
         </div>
       </div>
     ),

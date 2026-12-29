@@ -1,68 +1,71 @@
-@import "tailwindcss";
+@import 'tailwindcss';
+@import '../styles/tokens.css';
 
 @theme {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-space), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-  --font-serif: var(--font-instrument-serif), ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+  --font-serif: var(--font-instrument-serif), Georgia, Cambria, 'Times New Roman', serif;
+  --font-editorial: var(--font-newsreader), Georgia, Cambria, 'Times New Roman', serif;
+  --font-mono: var(--font-ibm-plex-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  /* Paleta del portafolio */
-  --color-brand-space: #050505;
-  --color-brand-orange: #FF5A00;
-  --color-brand-cyan: #00F0FF;
-  --color-brand-magenta: #FF0055;
-  --color-brand-glass: rgba(255, 255, 255, 0.05);
+  --color-territory: var(--surface-territory);
+  --color-water: var(--surface-water);
+  --color-sanctuary: var(--surface-sanctuary);
+  --color-elevated: var(--surface-elevated);
+  --color-ink: var(--ink-primary);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-ink-muted: var(--ink-muted);
+  --color-monet: var(--accent-monet);
+  --color-m1: var(--plateau-m1);
+  --color-m2: var(--plateau-m2);
+  --color-m3: var(--plateau-m3);
+  --color-m4: var(--plateau-m4);
 }
 
 @layer base {
-  :root {
-    --background: var(--color-brand-space);
-    --foreground: #ffffff;
+  html {
+    background-color: var(--surface-territory);
+    color: var(--ink-primary);
+    scroll-behavior: smooth;
+    overflow-x: clip;
   }
 
-  html,
   body {
-    background-color: var(--background);
-    color: var(--foreground);
-    overscroll-behavior: none;
+    background-color: var(--surface-territory);
+    color: var(--ink-primary);
+    font-family: var(--font-sans);
+    min-height: 100svh;
+    overflow-x: clip;
+    touch-action: pan-y;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
-  html.lenis,
-  html.lenis body {
-    height: auto;
-  }
-
-  .lenis.lenis-smooth {
-    scroll-behavior: auto !important;
-  }
-
-  .lenis.lenis-smooth [data-lenis-prevent] {
-    overscroll-behavior: contain;
-  }
-
-  .lenis.lenis-stopped {
-    overflow: hidden;
-  }
-
-  .lenis.lenis-scrolling iframe {
-    pointer-events: none;
+  :focus-visible {
+    outline: 2px solid var(--accent-monet);
+    outline-offset: 3px;
   }
 }
 
-/* Scrollbar sutil y accesible en dark mode (sin ocultar la referencia visual) */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #050505;
+  background: var(--surface-territory);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.18);
+  background: color-mix(in oklch, var(--ink-primary) 22%, transparent);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(0, 240, 255, 0.45);
+  background: color-mix(in oklch, var(--accent-monet) 55%, transparent);
 }

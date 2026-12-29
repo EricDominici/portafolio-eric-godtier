@@ -1,18 +1,17 @@
 import type { Metadata } from 'next';
-import { Instrument_Serif, Inter, Space_Grotesk } from 'next/font/google';
+import {
+  IBM_Plex_Mono,
+  Instrument_Serif,
+  Inter,
+  Newsreader,
+} from 'next/font/google';
 import './globals.css';
-import SmoothScroll from '@/components/dom/SmoothScroll';
-import NoiseOverlay from '@/components/dom/NoiseOverlay';
-import CustomCursor from '@/components/dom/CustomCursor';
+import { EngineHost } from '@/components/engine/EngineHost';
 
 const inter = Inter({
   variable: '--font-inter',
   subsets: ['latin'],
-});
-
-const spaceGrotesk = Space_Grotesk({
-  variable: '--font-space',
-  subsets: ['latin'],
+  display: 'swap',
 });
 
 const instrumentSerif = Instrument_Serif({
@@ -20,40 +19,57 @@ const instrumentSerif = Instrument_Serif({
   subsets: ['latin'],
   weight: '400',
   style: ['normal', 'italic'],
+  display: 'swap',
+});
+
+const newsreader = Newsreader({
+  variable: '--font-newsreader',
+  subsets: ['latin'],
+  style: ['normal', 'italic'],
+  display: 'swap',
+});
+
+const ibmPlexMono = IBM_Plex_Mono({
+  variable: '--font-ibm-plex-mono',
+  subsets: ['latin'],
+  weight: ['400', '500'],
+  display: 'swap',
 });
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://ericdominici.com'),
-  title: 'Eric Dominici | Product Engineer & Agile Architect',
+  title: {
+    default: 'Eric Dominici — El Continuo',
+    template: '%s | Eric Dominici',
+  },
   description:
-    'Software Engineer, Product Manager & Agile Coach. Transformando caos técnico y operativo en sistemas predecibles y productos de alto rendimiento.',
+    'Sistemas que no pueden fallar. Product Engineer, Data Architect y Agile Coach construyendo software crítico, IA aplicada y productos duraderos.',
   keywords: [
-    'Product Manager',
-    'Software Engineer',
+    'Eric Dominici',
     'Product Engineer',
-    'Scrum Master',
+    'Software Architect',
+    'Data Engineer',
+    'Product Manager',
     'Agile Coach',
     'Next.js',
     'TypeScript',
-    'React',
-    'WebGL',
-    'Portfolio',
+    'WebGL2',
   ],
   authors: [{ name: 'Eric Dominici' }],
   creator: 'Eric Dominici',
   openGraph: {
     type: 'website',
     locale: 'es_ES',
-    title: 'Eric Dominici | Product Engineer & Agile Architect',
+    title: 'Eric Dominici — El Continuo',
     description:
-      'Transformando caos técnico y operativo en sistemas predecibles y productos de alto rendimiento.',
-    siteName: 'Eric Dominici Portfolio',
+      'Sistemas que no pueden fallar. Una mente que se niega a vivir en una sola disciplina.',
+    siteName: 'Eric Dominici',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Eric Dominici | Product Engineer & Agile Architect',
+    title: 'Eric Dominici — El Continuo',
     description:
-      'Transformando caos técnico y operativo en sistemas predecibles y productos de alto rendimiento.',
+      'Sistemas que no pueden fallar. Una mente que se niega a vivir en una sola disciplina.',
   },
   robots: {
     index: true,
@@ -63,18 +79,26 @@ export const metadata: Metadata = {
 
 export default function RootLayout({
   children,
+  sanctuary,
 }: Readonly<{
   children: React.ReactNode;
+  sanctuary: React.ReactNode;
 }>) {
   return (
     <html
       lang="es"
-      className={`${inter.variable} ${spaceGrotesk.variable} ${instrumentSerif.variable} h-full antialiased bg-black text-white`}
+      className={`${inter.variable} ${instrumentSerif.variable} ${newsreader.variable} ${ibmPlexMono.variable}`}
     >
-      <body className="min-h-full flex flex-col font-sans selection:bg-brand-orange/30">
-        <NoiseOverlay />
-        <CustomCursor />
-        <SmoothScroll>{children}</SmoothScroll>
+      <body className="surface-dark-editorial relative min-h-[100svh] bg-territory text-ink selection:bg-monet/30 selection:text-ink">
+        <a
+          href="#contenido-principal"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:bg-sanctuary focus:px-4 focus:py-2 focus:text-sm focus:text-ink focus:border focus:border-monet"
+        >
+          Saltar al contenido principal
+        </a>
+        <EngineHost />
+        {children}
+        {sanctuary}
       </body>
     </html>
   );

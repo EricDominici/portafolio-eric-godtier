@@ -122,22 +122,22 @@ function main(): void {
     const isThree =
       content.includes('WebGLRenderer') ||
       content.includes('AgXToneMapping') ||
-      content.includes('PolymathEngine');
+      content.includes('RoundedBoxGeometry');
 
     if (isThree) {
       threeBytes += gz;
       threeFiles.push(`${rel} (${toKb(gz)} KB)`);
     }
 
-    if (content.includes('MobileMiradorCanvas')) {
+    if (content.includes('data-mobile-mirador')) {
       mobileCanvasBytes += gz;
       mobileCanvasFiles.push(`${rel} (${toKb(gz)} KB)`);
     }
 
     const isForbiddenLazy =
-      content.includes('tweakpane') ||
-      content.includes('Tweakpane') ||
-      content.includes('XRayPanel');
+      content.includes('tp-rotv') ||
+      content.includes('startLiveTelemetry') ||
+      content.includes('ADR-01:');
 
     if (isForbiddenLazy && allInitialChunks.has(file)) {
       forbiddenInitialBytes += gz;

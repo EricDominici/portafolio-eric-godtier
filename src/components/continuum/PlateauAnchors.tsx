@@ -1,0 +1,176 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import {
+  RESONANCE_THREADS,
+  getInfluenceBySlug,
+  getWorkBySlug,
+  type ResonanceThread,
+} from '@/data/continuum';
+import { useContinuumStore } from '@/lib/engineBridge';
+import { bridgeNavigate } from '@/lib/navigation';
+
+const NODE_COORDS: Record<string, { x: number; z: number }> = {
+  citizenaudit: { x: -4.2, z: 4.8 },
+  'datahub-judicial': { x: 4.2, z: 4.8 },
+  'citi-bot-dusa': { x: -3.8, z: -7.5 },
+  'ptd-cincinnatus': { x: 3.8, z: -7.5 },
+  monet: { x: -3.2, z: -18.5 },
+  'filosofia-lucida': { x: 3.2, z: -18.5 },
+};
+
+function resolveNodeHref(slug: string): string {
+  if (getWorkBySlug(slug)) return `/obras/${slug}`;
+  if (getInfluenceBySlug(slug)) return `/influencias/${slug}`;
+  return '/obras';
+}
+
+function resolveNodeLabel(slug: string): string {
+  return getWorkBySlug(slug)?.name ?? getInfluenceBySlug(slug)?.name ?? slug;
+}
+
+/**
+ * Estaciones estáticas de resonancia (cero jitter por instancia móvil)
+ * + Barra fija de síntesis (fase Accumbens) con salto bridgeNavigate().
+ */
+export function PlateauAnchors() {
+  const router = useRouter();
+  const activeSlug = useContinuumStore((s) => s.activeResonanceSlug);
+  const triggerResonance = useContinuumStore((s) => s.triggerResonance);
+  const sanctuaryOpen = useContinuumStore((s) => s.sanctuaryDepth > 0);
+  const [announcement, setAnnouncement] = useState('');
+
+  const activeThread: ResonanceThread | undefined = activeSlug
+    ? RESONANCE_THREADS.find(
+        (t) => t.id === activeSlug || t.nodeSlugs.includes(activeSlug),
+      )
+    : undefined;
+
+  useEffect(() => {
+    if (!activeThread) return;
+    const timer = setTimeout(() => {
+      setAnnouncement(
+        `Resonancia activa: ${activeThread.title}. ${activeThread.synthesis}`,
+      );
+    }, 220);
+    return () => clearTimeout(timer);
+  }, [activeThread]);
+
+  const emitWave = (thread: ResonanceThread) => {
+    const firstSlug = thread.nodeSlugs[0] ?? 'citizenaudit';
+    const coords = NODE_COORDS[firstSlug] ?? { x: 0, z: 4.8 };
+    triggerResonance(thread.id);
+    window.dispatchEvent(
+      new CustomEvent('continuum:wave', { detail: coords }),
+    );
+  };
+
+  const handleJump = (slug: string) => {
+    const href = resolveNodeHref(slug);
+    const reduced =
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      window.innerWidth < 768;
+    bridgeNavigate({
+      href,
+      navigate: (target) => router.push(target as never),
+      isMobileOrReducedMotion: reduced,
+      flightDurationMs: 280,
+      onStartFlight: () => {
+        const coords = NODE_COORDS[slug] ?? { x: 0, z: 4.8 };
+        window.dispatchEvent(
+          new CustomEvent('continuum:wave', { detail: coords }),
+        );
+      },
+    });
+  };
+
+  return (
+    <section
+      aria-labelledby="resonancias-heading"
+      inert={sanctuaryOpen || undefined}
+      className="border border-[var(--surface-border)] bg-sanctuary/92 p-5 sm:p-7 space-y-5"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="mono-tabular text-xs uppercase tracking-[0.2em] text-monet">
+            ◎ Ondas de Interferencia · 5 Hilos Estructurales
+          </p>
+          <h2
+            id="resonancias-heading"
+            className="mt-1 font-serif text-2xl sm:text-3xl text-ink"
+          >
+            Cómo se entrelazan las disciplinas
+          </h2>
+        </div>
+        {activeThread && (
+          <button
+            type="button"
+            onClick={() => triggerResonance(null)}
+            className="mono-tabular text-xs uppercase tracking-wider text-ink-muted hover:text-ink border border-[var(--surface-border)] px-3 py-1.5 cursor-pointer"
+          >
+            Limpiar onda
+          </button>
+        )}
+      </div>
+
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Emitir onda de resonancia">
+        {RESONANCE_THREADS.map((thread) => {
+          const isActive = activeThread?.id === thread.id;
+          return (
+            <button
+              key={thread.id}
+              type="button"
+              aria-pressed={isActive}
+              onClick={() => emitWave(thread)}
+              className={`mono-tabular px-3 py-2 text-xs border transition-colors cursor-pointer min-h-[40px] ${
+                isActive
+                  ? 'border-monet bg-monet/20 text-ink'
+                  : 'border-[var(--surface-border)] text-ink-secondary hover:border-monet hover:text-ink'
+              }`}
+            >
+              ◎ {thread.title}
+            </button>
+          );
+        })}
+      </div>
+
+      <div
+        className="border-t border-[var(--surface-border)] pt-4 flex flex-wrap items-center justify-between gap-4"
+        aria-live="polite"
+      >
+        {activeThread ? (
+          <>
+            <div className="max-w-2xl space-y-1">
+              <p className="mono-tabular text-xs uppercase tracking-wider text-monet">
+                {activeThread.title}
+              </p>
+              <p className="text-sm text-ink-secondary leading-relaxed">
+                {activeThread.synthesis}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {activeThread.nodeSlugs.map((slug) => (
+                <button
+                  key={slug}
+                  type="button"
+                  onClick={() => handleJump(slug)}
+                  className="mono-tabular border border-monet/60 px-3 py-1.5 text-xs text-ink hover:bg-monet/15 transition-colors cursor-pointer min-h-[36px]"
+                >
+                  Abrir {resolveNodeLabel(slug)} →
+                </button>
+              ))}
+            </div>
+          </>
+        ) : (
+          <p className="text-xs sm:text-sm text-ink-muted">
+            Selecciona cualquier hilo para emitir una onda física sobre el
+            relieve de basalto y revelar las conexiones reales entre obras y
+            lentes.
+          </p>
+        )}
+        <span className="sr-only">{announcement}</span>
+      </div>
+    </section>
+  );
+}

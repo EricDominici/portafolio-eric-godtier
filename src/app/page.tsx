@@ -9,6 +9,8 @@ import {
 } from '@/data/continuum';
 import { fetchSubstackEssays } from '@/lib/essays';
 import { ActiveTrace } from '@/components/continuum/ActiveTrace';
+import { PlateauAnchors } from '@/components/continuum/PlateauAnchors';
+import { HeaderFrontierTriggers } from '@/components/frontier/HeaderFrontierTriggers';
 
 export default async function HomePage() {
   const verifiedWorks = getVerifiedWorks();
@@ -40,12 +42,7 @@ export default async function HomePage() {
           >
             Obras (60s)
           </Link>
-          <a
-            href="#mesetas"
-            className="hidden sm:inline-block hover:text-ink transition-colors py-1"
-          >
-            Mesetas
-          </a>
+          <HeaderFrontierTriggers />
           <a
             href="#contacto"
             className="hover:text-ink transition-colors py-1"
@@ -105,6 +102,9 @@ export default async function HomePage() {
               </div>
               <ActiveTrace />
             </div>
+
+            {/* Ondas de Interferencia y Estaciones de Resonancia */}
+            <PlateauAnchors />
 
             {/* M1 — Obras & Sistemas Críticos */}
             <section aria-labelledby="meseta-m1" className="space-y-8">
@@ -318,7 +318,7 @@ export default async function HomePage() {
             {/* Cierre Peak-End + Contacto Ejecutivo Directo */}
             <footer
               id="contacto"
-              className="border-t border-[var(--surface-border)] pt-12 pb-8 space-y-8"
+              className="border-t border-[var(--surface-border)] pt-12 pb-24 md:pb-8 space-y-8"
             >
               <div className="max-w-2xl space-y-3">
                 <p className="mono-tabular text-xs uppercase tracking-[0.2em] text-monet">

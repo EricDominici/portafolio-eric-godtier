@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { MobileMiradorCanvas } from '@/components/engine/MobileMiradorCanvas';
 import { resolveInitialTier } from '@/engine/math/tier';
 import {
   useContinuumStore,
@@ -18,6 +17,7 @@ declare global {
       setTier: (tier: GraphicsTier) => void;
       triggerWave: (x?: number, z?: number) => void;
       freezeCanonicalFrame: () => void;
+      simulateContextLoss: () => boolean;
     };
   }
 }
@@ -48,6 +48,9 @@ export function EngineHost() {
 
   const [mode, setMode] = useState<'poster' | 'mobile-canvas' | 'webgl2'>('poster');
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [MobileCanvasComp, setMobileCanvasComp] = useState<
+    React.ComponentType<{ paused: boolean; reducedMotion: boolean }> | null
+  >(null);
   const [lookdevComponent, setLookdevComponent] = useState<
     React.ComponentType<{ engine: PolymathEngine }> | null
   >(null);
@@ -80,13 +83,21 @@ export function EngineHost() {
       if (cancelled) return;
       setReducedMotion(isReduced);
 
+      const loadMobileCanvas = async () => {
+        const mod = await import('@/components/engine/MobileMiradorCanvas');
+        if (!cancelled) {
+          setMobileCanvasComp(() => mod.MobileMiradorCanvas);
+          setMode('mobile-canvas');
+        }
+      };
+
       if (detectedTier === 0) {
-        setMode('mobile-canvas');
         useContinuumStore.getState().updateStats({
           tier: 0,
           backend: 'canvas2d-mobile',
           drawCalls: 0,
         });
+        await loadMobileCanvas();
         return;
       }
 
@@ -101,7 +112,7 @@ export function EngineHost() {
           useContinuumStore.getState().updateStats(partial);
         },
         onContextLost: () => {
-          setMode('mobile-canvas');
+          void loadMobileCanvas();
           useContinuumStore.getState().updateStats({
             tier: 0,
             backend: 'canvas2d-mobile',
@@ -113,7 +124,7 @@ export function EngineHost() {
       const ok = engine.init();
       if (!ok || cancelled) {
         engine.dispose();
-        if (!cancelled) setMode('mobile-canvas');
+        if (!cancelled) await loadMobileCanvas();
         return;
       }
 
@@ -176,9 +187,24 @@ export function EngineHost() {
         freezeCanonicalFrame: () => {
           engineRef.current?.freezeCanonicalFrame();
         },
+        simulateContextLoss: () => {
+          const canvas = containerRef.current?.querySelector('canvas');
+          const gl = canvas?.getContext('webgl2');
+          const ext = gl?.getExtension('WEBGL_lose_context');
+          if (!ext) return false;
+          ext.loseContext();
+          return true;
+        },
       };
     }
+    const onWave = (event: Event) => {
+      const detail = (event as CustomEvent<{ x?: number; z?: number }>).detail;
+      engineRef.current?.triggerWave(detail?.x ?? 0, detail?.z ?? 4.8);
+    };
+    window.addEventListener('continuum:wave', onWave);
+
     return () => {
+      window.removeEventListener('continuum:wave', onWave);
       if (window.__continuum) {
         delete window.__continuum;
       }
@@ -201,9 +227,9 @@ export function EngineHost() {
         }}
       >
         <div ref={containerRef} className="absolute inset-0 h-full w-full" />
-        {mode === 'mobile-canvas' && (
-          <MobileMiradorCanvas paused={paused} reducedMotion={reducedMotion} />
-        )}
+        {mode === 'mobile-canvas' && MobileCanvasComp ? (
+          <MobileCanvasComp paused={paused} reducedMotion={reducedMotion} />
+        ) : null}
       </div>
       {LookdevUI && activeEngine ? <LookdevUI engine={activeEngine} /> : null}
     </>

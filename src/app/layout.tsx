@@ -7,6 +7,7 @@ import {
 } from 'next/font/google';
 import './globals.css';
 import { EngineHost } from '@/components/engine/EngineHost';
+import { FrontierChrome } from '@/components/frontier/FrontierChrome';
 
 const inter = Inter({
   variable: '--font-inter',
@@ -99,6 +100,7 @@ export default function RootLayout({
         <EngineHost />
         {children}
         {sanctuary}
+        <FrontierChrome />
       </body>
     </html>
   );

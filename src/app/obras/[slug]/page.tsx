@@ -49,7 +49,7 @@ export default async function WorkCanonicalPage({ params }: WorkPageProps) {
   return (
     <main
       id="contenido-principal"
-      className="folio-ramp surface-dark-editorial relative z-10 min-h-[100svh] px-5 py-10 sm:px-8 sm:py-14"
+      className="folio-ramp relative z-10 min-h-[100svh] px-5 pt-10 pb-28 sm:px-8 sm:pt-14 md:pb-14"
     >
       <script
         type="application/ld+json"

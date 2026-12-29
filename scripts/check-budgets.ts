@@ -170,15 +170,16 @@ function main(): void {
   const totalInitialGz = frameworkGz + appRouteGz;
   const totalInitialBr = frameworkBr + appRouteBr;
 
+  // Regla Anti-Teatro: evaluar el TOTAL REAL first-load JS gzipped de "/" sin restar frameworkChunks
   const checks: BudgetCheck[] = [
     {
-      name: 'App JS ruta "/" (excl. baseline Next 16/React 19) (<= 110 KB gz)',
-      actualKb: toKb(appRouteGz),
+      name: 'TOTAL REAL First-Load JS ruta "/" (<= 110 KB gz)',
+      actualKb: toKb(totalInitialGz),
       limitKb: 110,
-      passed: appRouteGz / 1024 <= 110 && !threeInInitial,
+      passed: totalInitialGz / 1024 <= 110 && !threeInInitial,
       details: threeInInitial
         ? 'FAIL: Three.js detectado en carga inicial de "/"'
-        : `App: ${toKb(appRouteGz)} KB gz (${toKb(appRouteBr)} KB br) | Baseline Next16+React19: ${toKb(frameworkGz)} KB gz (${toKb(frameworkBr)} KB br) | Total: ${toKb(totalInitialGz)} KB gz (${toKb(totalInitialBr)} KB br)`,
+        : `Total: ${toKb(totalInitialGz)} KB gz (${toKb(totalInitialBr)} KB br) = Framework Next16+React19 ${toKb(frameworkGz)} KB gz (${toKb(frameworkBr)} KB br) + App ${toKb(appRouteGz)} KB gz (${toKb(appRouteBr)} KB br)`,
     },
     {
       name: 'Chunk motor 3D Three.js + PolymathEngine (<= 195 KB gz)',
@@ -188,7 +189,7 @@ function main(): void {
       details:
         threeFiles.length > 0
           ? threeFiles.join(', ')
-          : '0 KB (aún sin motor 3D o Tier 0)',
+          : '0 KB (sin motor 3D / Plan B)',
     },
     {
       name: 'MobileMiradorCanvas (<= 12 KB gz)',
@@ -198,7 +199,7 @@ function main(): void {
       details:
         mobileCanvasFiles.length > 0
           ? mobileCanvasFiles.join(', ')
-          : '0 KB (aún no presente o inlined)',
+          : '0 KB',
     },
     {
       name: 'Tweakpane / X-Ray en carga inicial (0 KB)',
@@ -212,7 +213,7 @@ function main(): void {
     },
   ];
 
-  console.log('\n=== CHECK BUDGETS — EL CONTINUO V1.0 ===');
+  console.log('\n=== CHECK BUDGETS HONESTOS — EL CONTINUO V1.0 ===');
   let allPassed = true;
   for (const check of checks) {
     const icon = check.passed ? 'PASS' : 'FAIL';
@@ -221,7 +222,7 @@ function main(): void {
       `[${icon}] ${check.name}: ${check.actualKb} KB gz / ${check.limitKb} KB gz — ${check.details}`,
     );
   }
-  console.log('========================================\n');
+  console.log('=================================================\n');
 
   if (!allPassed) {
     process.exit(1);

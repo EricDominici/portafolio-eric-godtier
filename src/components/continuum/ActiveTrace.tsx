@@ -1,13 +1,13 @@
 'use client';
 
-import { useContinuumStore } from '@/lib/engineBridge';
+import { useContinuumSelector } from '@/lib/engineBridge';
 
 /**
  * Indicador de profundidad explorada sin denominador finito (nunca /24).
  */
 export function ActiveTrace() {
-  const visitedCount = useContinuumStore((s) => s.visitedSlugs.length);
-  const resonanceCount = useContinuumStore((s) => s.resonanceCount);
+  const visitedCount = useContinuumSelector((s) => s.visitedSlugs.length);
+  const resonanceCount = useContinuumSelector((s) => s.resonanceCount);
 
   return (
     <div

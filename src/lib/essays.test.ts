@@ -2,10 +2,10 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   SNAPSHOT_ESSAYS,
-  fetchSubstackEssays,
+  fetchSubstackEssaysUncached as fetchSubstackEssays,
   parseRssXmlToEssays,
   sanitizeEssayHtml,
-} from '@/lib/essays';
+} from '@/lib/essaysCore';
 import { SUBSTACK_HOME_URL } from '@/data/continuum';
 
 const SAMPLE_RSS_XML = `<?xml version="1.0" encoding="UTF-8"?>

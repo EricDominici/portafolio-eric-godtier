@@ -13,8 +13,8 @@ test.describe('05 — Prueba Binaria #5b: Resiliencia ante WEBGL_lose_context', 
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
     await page.goto('/');
-    await page.waitForSelector('[data-engine-mode="webgl2"]', {
-      timeout: 20_000,
+    await page.waitForSelector('[data-engine-mode="layered-kv01"]', {
+      timeout: 15_000,
     });
 
     const triggered = await page.evaluate(

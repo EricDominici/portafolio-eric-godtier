@@ -14,7 +14,6 @@ import {
   type PerfGuardState,
 } from '@/engine/math/tier';
 import { createBasaltMaterial, type BasaltUniforms } from '@/engine/shaders/basalt';
-import { createFilmicOverlayPass, type PostUniforms } from '@/engine/shaders/post';
 import { createSkyMaterial, type SkyUniforms } from '@/engine/shaders/sky';
 import { createWaterMaterial, type WaterUniforms } from '@/engine/shaders/water';
 import type { EngineStats, GraphicsTier } from '@/lib/engineBridge';
@@ -26,6 +25,7 @@ const PLANAR_SCALE = 0.45;
 export interface PolymathEngineCallbacks {
   onStats?: (stats: Partial<EngineStats>) => void;
   onContextLost?: () => void;
+  onContextRestored?: () => void;
 }
 
 function sunDirectionFromAngles(azimuth: number, elevation: number): THREE.Vector3 {
@@ -39,10 +39,11 @@ function sunDirectionFromAngles(azimuth: number, elevation: number): THREE.Vecto
 
 /**
  * Motor WebGL2 imperativo de «El Continuo» (Three.js 0.184.0).
- * - AgXToneMapping + SRGBColorSpace (cero ACESFilmic, cero WebGPU/TSL, cero EffectComposer)
- * - 1 InstancedMesh biselado (RoundedBoxGeometry) + onBeforeCompile
- * - Reflejo planar selectivo 0.45x a 30Hz en Tier 2 / analítico en Tier 1 (solo uniforms)
- * - Idempotente bajo React StrictMode, 0 rAF en pause(), 0 leaks en dispose()
+ * - AgXToneMapping + SRGBColorSpace unificados en todos los shaders
+ * - compileAsync() asíncrono (cero stalls de compilación bloqueando LCP)
+ * - 1 InstancedMesh biselado (RoundedBoxGeometry seg=1) + onBeforeCompile
+ * - Reflejo planar RT HalfFloat 0.45x a 30Hz (Tier 2) / analítico (Tier 1, solo uniforms)
+ * - Pre-alocación de matrices (0 GC por frame), dispose() total (0 fugas GPU)
  */
 export class PolymathEngine {
   private readonly container: HTMLElement;
@@ -57,12 +58,18 @@ export class PolymathEngine {
   private skyUniforms: SkyUniforms | null = null;
   private basaltUniforms: BasaltUniforms | null = null;
   private waterUniforms: WaterUniforms | null = null;
-  private postUniforms: PostUniforms | null = null;
   private sunLight: THREE.DirectionalLight | null = null;
   private hemiLight: THREE.HemisphereLight | null = null;
-  private postPass: ReturnType<typeof createFilmicOverlayPass> | null = null;
   private pickingGrid: SpatialPickingGrid | null = null;
 
+  private readonly biasMatrix = new THREE.Matrix4().set(
+    0.5, 0.0, 0.0, 0.5,
+    0.0, 0.5, 0.0, 0.5,
+    0.0, 0.0, 0.5, 0.5,
+    0.0, 0.0, 0.0, 1.0,
+  );
+  private readonly workTexMatrix = new THREE.Matrix4();
+  private readonly waterClipPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.01);
   private readonly disposables: Array<{ dispose: () => void }> = [];
 
   private rafId: number | null = null;
@@ -110,7 +117,7 @@ export class PolymathEngine {
     this.callbacks = callbacks;
   }
 
-  public init(): boolean {
+  public async init(): Promise<boolean> {
     if (this.disposed || this.renderer) return true;
 
     const width = Math.max(this.container.clientWidth || window.innerWidth, 320);
@@ -130,11 +137,13 @@ export class PolymathEngine {
       return false;
     }
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const dprCap = width > 1400 ? 1.25 : 1.5;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
     renderer.setSize(width, height, false);
     renderer.toneMapping = THREE.AgXToneMapping;
     renderer.toneMappingExposure = this.preset.exposure;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.localClippingEnabled = false;
     renderer.autoClear = false;
 
     const canvas = renderer.domElement;
@@ -165,7 +174,6 @@ export class PolymathEngine {
       this.preset.sunElevation,
     );
 
-    // 1. Iluminación Monet (luz rasante cálida + hemisférica pizarra/basalto)
     const sunLight = new THREE.DirectionalLight('#f0d3a2', this.preset.sunIntensity);
     sunLight.position.copy(sunDir).multiplyScalar(32);
     sunLight.layers.enableAll();
@@ -186,8 +194,8 @@ export class PolymathEngine {
     scene.add(hemiLight);
     this.hemiLight = hemiLight;
 
-    // 2. Domo atmosférico (1 draw call, capa reflejada)
-    const skyGeo = new THREE.SphereGeometry(95, 32, 20);
+    // 1. Domo atmosférico (1 draw call)
+    const skyGeo = new THREE.SphereGeometry(95, 24, 16);
     const { material: skyMat, uniforms: skyUniforms } = createSkyMaterial(sunDir);
     const skyMesh = new THREE.Mesh(skyGeo, skyMat);
     skyMesh.layers.set(LAYER_REFLECTED);
@@ -195,11 +203,11 @@ export class PolymathEngine {
     this.skyUniforms = skyUniforms;
     this.disposables.push(skyGeo, skyMat);
 
-    // 3. Estratos de basalto biselados en 1 único InstancedMesh (1 draw call)
+    // 2. Estratos de basalto biselados (segments=1 -> mitad de triángulos con bisel nítido)
     const { instances } = generateBasaltStrataLayout(1829);
     this.pickingGrid = buildSpatialPickingGrid(instances, 2.0);
 
-    const slabGeo = new RoundedBoxGeometry(1, 1, 1, 2, 0.055);
+    const slabGeo = new RoundedBoxGeometry(1, 1, 1, 1, 0.055);
     const { material: basaltMat, uniforms: basaltUniforms } = createBasaltMaterial(
       sunDir,
       this.preset.fogDensity,
@@ -234,22 +242,27 @@ export class PolymathEngine {
 
     scene.add(instancedBasalt);
     this.basaltUniforms = basaltUniforms;
-    this.disposables.push(slabGeo, basaltMat);
+    this.disposables.push(instancedBasalt, slabGeo, basaltMat);
 
-    // 4. Planar Reflection RenderTarget 0.45x (solo activo en Tier 2 a 30Hz)
+    // 3. Planar Reflection RenderTarget 0.45x (HalfFloat con fallback UnsignedByte)
+    const gl = renderer.getContext();
+    const supportsHalfFloat =
+      gl.getExtension('EXT_color_buffer_half_float') !== null ||
+      gl.getExtension('EXT_color_buffer_float') !== null;
     const rtW = Math.max(128, Math.floor(width * PLANAR_SCALE));
     const rtH = Math.max(128, Math.floor(height * PLANAR_SCALE));
     const planarRt = new THREE.WebGLRenderTarget(rtW, rtH, {
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
       format: THREE.RGBAFormat,
+      type: supportsHalfFloat ? THREE.HalfFloatType : THREE.UnsignedByteType,
       depthBuffer: true,
       stencilBuffer: false,
     });
     this.planarRt = planarRt;
     this.disposables.push(planarRt);
 
-    // 5. Plano de agua basalto (1 draw call, LAYER_MAIN_ONLY para no auto-reflejarse)
+    // 4. Plano de agua basalto (1 draw call)
     const waterGeo = new THREE.PlaneGeometry(140, 140);
     waterGeo.rotateX(-Math.PI / 2);
     const { material: waterMat, uniforms: waterUniforms } = createWaterMaterial(
@@ -267,7 +280,7 @@ export class PolymathEngine {
     this.waterUniforms = waterUniforms;
     this.disposables.push(waterGeo, waterMat);
 
-    // 6. Haz de luz rasante Monet aditivo barato (1 draw call)
+    // 5. Haz de luz rasante Monet aditivo barato (1 draw call)
     const beamGeo = new THREE.PlaneGeometry(16, 7);
     const beamMat = new THREE.ShaderMaterial({
       transparent: true,
@@ -289,8 +302,7 @@ export class PolymathEngine {
         void main() {
           float horiz = smoothstep(0.0, 0.5, vUv.x) * smoothstep(1.0, 0.5, vUv.x);
           float vert = smoothstep(0.0, 0.45, vUv.y) * smoothstep(1.0, 0.25, vUv.y);
-          float alpha = horiz * vert * 0.065;
-          gl_FragColor = vec4(uColor, alpha);
+          gl_FragColor = vec4(uColor, horiz * vert * 0.065);
         }
       `,
     });
@@ -300,22 +312,25 @@ export class PolymathEngine {
     scene.add(beamMesh);
     this.disposables.push(beamGeo, beamMat);
 
-    // 7. Pasada única de acabado fílmico (viñeta + grano + scrim inferior, 1 draw call)
-    const postPass = createFilmicOverlayPass(
-      this.preset.grainStrength,
-      this.preset.vignetteStrength,
-    );
-    this.postPass = postPass;
-    this.postUniforms = postPass.uniforms;
-    this.disposables.push(postPass.geometry, postPass.material);
+    // Compilación asíncrona no bloqueante de shaders (evita stall de varios segundos)
+    const pose0 = evaluateCameraRig(0, 0, 0);
+    camera.position.set(pose0.position.x, pose0.position.y, pose0.position.z);
+    camera.lookAt(pose0.lookAt.x, pose0.lookAt.y, pose0.lookAt.z);
+    camera.updateMatrixWorld();
 
-    // Listeners de scroll nativo, puntero y resize debounced
+    try {
+      await renderer.compileAsync(scene, camera);
+    } catch {
+      // Continuar con compilación normal si el driver no soporta KHR_parallel_shader_compile
+    }
+
+    if (this.disposed) return false;
+
     window.addEventListener('resize', this.boundResize, { passive: true });
     window.addEventListener('scroll', this.boundScroll, { passive: true });
     window.addEventListener('pointermove', this.boundPointerMove, { passive: true });
     this.syncScrollTarget();
 
-    // Render inmediato del frame inicial (t = 0) para evitar flash vacío
     this.renderFrame(0.016, true);
     this.emitStats();
 
@@ -361,10 +376,6 @@ export class PolymathEngine {
       this.waterUniforms.uRippleStrength.value = this.preset.waterRippleStrength;
       this.waterUniforms.uFresnelPower.value = this.preset.waterFresnelPower;
     }
-    if (this.postUniforms) {
-      this.postUniforms.uGrainStrength.value = this.preset.grainStrength;
-      this.postUniforms.uVignetteStrength.value = this.preset.vignetteStrength;
-    }
 
     if (this.frozenCanonical || this.paused) {
       this.renderFrame(0, true);
@@ -383,15 +394,17 @@ export class PolymathEngine {
     this.emitStats();
   }
 
-  public triggerWave(originX = 0, originZ = 4.2): void {
+  public resetRafCounter(): void {
+    this.rafFrames = 0;
+    this.emitStats();
+  }
+
+  public triggerWave(originX = 0, originZ = 4.8): void {
     if (!this.basaltUniforms) return;
     this.basaltUniforms.uWaveOrigin.value.set(originX, originZ);
     this.basaltUniforms.uWaveTime.value = 0.001;
   }
 
-  /**
-   * Congela el motor en el frame canónico exacto t = 0 (kv01) para QA/Lookdev A/B.
-   */
   public freezeCanonicalFrame(): void {
     this.frozenCanonical = true;
     this.elapsedSec = 0;
@@ -403,9 +416,6 @@ export class PolymathEngine {
     this.targetPointerY = 0;
     if (this.waterUniforms) {
       this.waterUniforms.uTime.value = 0;
-    }
-    if (this.postUniforms) {
-      this.postUniforms.uTime.value = 0;
     }
     this.renderFrame(0, true);
     this.emitStats();
@@ -446,6 +456,7 @@ export class PolymathEngine {
       item.dispose();
     }
     this.disposables.length = 0;
+    this.scene?.clear();
 
     if (this.renderer) {
       const canvas = this.renderer.domElement;
@@ -485,7 +496,6 @@ export class PolymathEngine {
         this.emitStats();
       }
 
-      // Histéresis automática Tier 2 <-> Tier 1 sin recompilar shaders
       if (!this.frozenCanonical) {
         const guardRes = stepPerfGuard(this.perfGuard, rawDtMs, this.maxTier);
         this.perfGuard = guardRes.nextState;
@@ -543,9 +553,6 @@ export class PolymathEngine {
     if (this.waterUniforms) {
       this.waterUniforms.uTime.value = this.elapsedSec;
     }
-    if (this.postUniforms) {
-      this.postUniforms.uTime.value = this.elapsedSec;
-    }
     if (this.basaltUniforms && this.basaltUniforms.uWaveTime.value > 0) {
       this.basaltUniforms.uWaveTime.value += dtSec;
       if (
@@ -559,7 +566,6 @@ export class PolymathEngine {
     renderer.info.autoReset = false;
     renderer.info.reset();
 
-    // Pasada planar selectiva (Tier 2: 0.45x a 30Hz = cada 2 frames)
     const shouldRenderPlanar =
       this.tier === 2 && (forcePlanar || this.frameCounter % 2 === 0);
 
@@ -575,30 +581,22 @@ export class PolymathEngine {
       reflectCamera.updateProjectionMatrix();
       reflectCamera.updateMatrixWorld();
 
-      const bias = new THREE.Matrix4().set(
-        0.5, 0.0, 0.0, 0.5,
-        0.0, 0.5, 0.0, 0.5,
-        0.0, 0.0, 0.5, 0.5,
-        0.0, 0.0, 0.0, 1.0,
-      );
-      bias.multiply(reflectCamera.projectionMatrix);
-      bias.multiply(reflectCamera.matrixWorldInverse);
-      this.waterUniforms.uTextureMatrix.value.copy(bias);
+      this.workTexMatrix
+        .copy(this.biasMatrix)
+        .multiply(reflectCamera.projectionMatrix)
+        .multiply(reflectCamera.matrixWorldInverse);
+      this.waterUniforms.uTextureMatrix.value.copy(this.workTexMatrix);
 
+      renderer.clippingPlanes = [this.waterClipPlane];
       renderer.setRenderTarget(planarRt);
       renderer.clear(true, true, false);
       renderer.render(scene, reflectCamera);
       renderer.setRenderTarget(null);
+      renderer.clippingPlanes = [];
     }
 
-    // Pasada principal
     renderer.clear(true, true, false);
     renderer.render(scene, camera);
-
-    // Pasada única de acabado fílmico (viñeta + grano + scrim inferior)
-    if (this.postPass) {
-      renderer.render(this.postPass.scene, this.postPass.camera);
-    }
 
     this.frameCounter += 1;
   }
@@ -639,7 +637,6 @@ export class PolymathEngine {
       }
       const width = Math.max(this.container.clientWidth || window.innerWidth, 320);
       const height = Math.max(this.container.clientHeight || window.innerHeight, 320);
-      // Evita realocar framebuffers en cambios menores de altura por barra URL
       if (Math.abs(width - this.lastWidth) < 2 && height < window.innerHeight) {
         return;
       }
@@ -663,6 +660,7 @@ export class PolymathEngine {
 
   private handleContextRestored(): void {
     if (!this.disposed) {
+      this.callbacks.onContextRestored?.();
       this.renderFrame(0, true);
       this.resume();
     }

@@ -22,7 +22,7 @@ export default function ObrasPage() {
   return (
     <main
       id="contenido-principal"
-      className="relative z-10 min-h-[100svh] bg-territory/95 px-5 py-10 sm:px-8 sm:py-14"
+      className="relative z-10 min-h-[100svh] bg-territory/95 px-5 pt-10 pb-28 sm:px-8 sm:pt-14 md:pb-14"
     >
       <div className="mx-auto max-w-6xl space-y-14">
         <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--surface-border)] pb-6">

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export interface SkyUniforms {
+export interface SkyUniforms extends Record<string, THREE.IUniform> {
   uSunDir: { value: THREE.Vector3 };
   uZenithColor: { value: THREE.Color };
   uHorizonColor: { value: THREE.Color };
@@ -9,8 +9,8 @@ export interface SkyUniforms {
 }
 
 /**
- * Domo atmosférico Monet con scattering Mie, siluetas suaves de cordillera
- * en el horizonte y dithering IGN para cero banding de 8 bits.
+ * Domo atmosférico Monet en espacio lineal HDR con scattering Mie,
+ * cordilleras suaves en perspectiva atmosférica, AgXToneMapping y sRGB unificados.
  */
 export function createSkyMaterial(sunDir: THREE.Vector3): {
   material: THREE.ShaderMaterial;
@@ -18,16 +18,17 @@ export function createSkyMaterial(sunDir: THREE.Vector3): {
 } {
   const uniforms: SkyUniforms = {
     uSunDir: { value: sunDir.clone().normalize() },
-    uZenithColor: { value: new THREE.Color('#777c82') },
-    uHorizonColor: { value: new THREE.Color('#ddd0bc') },
-    uSunGlowColor: { value: new THREE.Color('#ecd6b0') },
-    uMistColor: { value: new THREE.Color('#b0aaa0') },
+    uZenithColor: { value: new THREE.Color('#6f747a') },
+    uHorizonColor: { value: new THREE.Color('#d8cab4') },
+    uSunGlowColor: { value: new THREE.Color('#f0d8af') },
+    uMistColor: { value: new THREE.Color('#a69f95') },
   };
 
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
-    uniforms: uniforms as unknown as Record<string, THREE.IUniform>,
+    toneMapped: true,
+    uniforms,
     vertexShader: /* glsl */ `
       varying vec3 vWorldDir;
       void main() {
@@ -57,36 +58,34 @@ export function createSkyMaterial(sunDir: THREE.Vector3): {
         vec3 dir = normalize(vWorldDir);
         float elev = clamp(dir.y, 0.0, 1.0);
 
-        // Degradado atmosférico calibrado a kv01 (pizarra arriba -> bruma dorada en horizonte)
         float horizonBand = pow(1.0 - elev, 2.35);
         vec3 sky = mix(uZenithColor, uMistColor, smoothstep(0.0, 0.65, horizonBand));
         sky = mix(sky, uHorizonColor, smoothstep(0.42, 1.0, horizonBand));
 
-        // Mie in-scattering cálido hacia el sol rasante Monet
         float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
-        float wideGlow = pow(sunDot, 2.4) * 0.42 * (0.4 + 0.6 * horizonBand);
-        float coreGlow = pow(sunDot, 12.0) * 0.45 * horizonBand;
+        float wideGlow = pow(sunDot, 2.5) * 0.36 * (0.4 + 0.6 * horizonBand);
+        float coreGlow = pow(sunDot, 12.0) * 0.55 * horizonBand;
         sky += uSunGlowColor * (wideGlow + coreGlow);
 
-        // Cordilleras suaves distantes en perspectiva atmosférica sobre el horizonte
         float azimuth = atan(dir.x, -dir.z);
         float farRidge = 0.036 + 0.022 * ridgeNoise(azimuth * 1.4 + 0.6);
         float nearRidge = 0.018 + 0.015 * ridgeNoise(azimuth * 2.1 - 0.8);
 
         if (dir.y > 0.0 && dir.y < farRidge) {
           float ridgeFade = smoothstep(farRidge, farRidge - 0.008, dir.y);
-          vec3 farColor = mix(uMistColor * 0.88, uHorizonColor * 0.92, 0.45 + 0.35 * sunDot);
-          sky = mix(sky, farColor, ridgeFade * 0.55);
+          vec3 farColor = mix(uMistColor * 0.84, uHorizonColor * 0.90, 0.45 + 0.35 * sunDot);
+          sky = mix(sky, farColor, ridgeFade * 0.58);
         }
         if (dir.y > 0.0 && dir.y < nearRidge) {
           float ridgeFade2 = smoothstep(nearRidge, nearRidge - 0.006, dir.y);
-          vec3 nearColor = mix(uMistColor * 0.72, uHorizonColor * 0.78, 0.3 + 0.35 * sunDot);
-          sky = mix(sky, nearColor, ridgeFade2 * 0.68);
+          vec3 nearColor = mix(uMistColor * 0.68, uHorizonColor * 0.76, 0.3 + 0.35 * sunDot);
+          sky = mix(sky, nearColor, ridgeFade2 * 0.70);
         }
 
-        // Dithering azul/IGN anti-banding
-        float dither = (ign(gl_FragCoord.xy) - 0.5) / 255.0;
-        gl_FragColor = vec4(sky + dither, 1.0);
+        gl_FragColor = vec4(sky, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        gl_FragColor.rgb += (ign(gl_FragCoord.xy) - 0.5) / 255.0;
       }
     `,
   });

@@ -7,6 +7,7 @@ import {
 } from '@/data/continuum';
 import type { Essay } from '@/lib/essays';
 import { ZeroLossLedger } from '@/components/frontier/ZeroLossLedger';
+import { FlagshipArchitectureDiagram } from '@/components/continuum/FlagshipDiagrams';
 
 export function WorkDetailContent({ work }: { work: WorkItem }) {
   const resonances = getResonancesForSlug(work.slug);
@@ -45,6 +46,7 @@ export function WorkDetailContent({ work }: { work: WorkItem }) {
         </dl>
       </header>
 
+      {work.flagship && <FlagshipArchitectureDiagram slug={work.slug} />}
       {work.slug === 'citizenaudit' && <ZeroLossLedger />}
 
       <section aria-label="Arco de ingeniería" className="prose-editorial space-y-6">

@@ -55,7 +55,7 @@ export function PaperModeToggle() {
       type="button"
       onClick={toggleMode}
       aria-pressed={isPaper}
-      className="mono-tabular inline-flex items-center gap-2 border border-[var(--surface-border-strong)] px-3 py-1.5 text-xs tracking-wider uppercase text-ink hover:border-monet transition-colors cursor-pointer min-h-[36px]"
+      className="mono-tabular inline-flex items-center gap-2 border border-[var(--surface-border-strong)] px-3.5 py-2 text-xs tracking-wider uppercase text-ink hover:border-monet transition-colors cursor-pointer min-h-[44px]"
     >
       <span
         aria-hidden="true"
@@ -64,7 +64,7 @@ export function PaperModeToggle() {
           backgroundColor: isPaper ? '#161513' : '#EDE6DA',
         }}
       />
-      {isPaper ? 'Dark Editorial' : 'Modo Papel'}
+      Modo Papel
     </button>
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef } from 'react';
+import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import {
   RESONANCE_THREADS,
@@ -8,8 +9,11 @@ import {
   getWorkBySlug,
   type ResonanceThread,
 } from '@/data/continuum';
-import { useContinuumStore } from '@/lib/engineBridge';
-import { bridgeNavigate } from '@/lib/navigation';
+import { continuumStore, useContinuumSelector } from '@/lib/engineBridge';
+import {
+  bridgeNavigate,
+  type BridgeNavigationHandle,
+} from '@/lib/navigation';
 
 const NODE_COORDS: Record<string, { x: number; z: number }> = {
   citizenaudit: { x: -4.2, z: 4.8 },
@@ -20,9 +24,9 @@ const NODE_COORDS: Record<string, { x: number; z: number }> = {
   'filosofia-lucida': { x: 3.2, z: -18.5 },
 };
 
-function resolveNodeHref(slug: string): string {
-  if (getWorkBySlug(slug)) return `/obras/${slug}`;
-  if (getInfluenceBySlug(slug)) return `/influencias/${slug}`;
+function resolveNodeHref(slug: string): Route {
+  if (getWorkBySlug(slug)) return `/obras/${slug}` as Route;
+  if (getInfluenceBySlug(slug)) return `/influencias/${slug}` as Route;
   return '/obras';
 }
 
@@ -32,14 +36,13 @@ function resolveNodeLabel(slug: string): string {
 
 /**
  * Estaciones estáticas de resonancia (cero jitter por instancia móvil)
- * + Barra fija de síntesis (fase Accumbens) con salto bridgeNavigate().
+ * + Barra de síntesis (fase Accumbens) con salto bridgeNavigate() cancelable.
  */
 export function PlateauAnchors() {
   const router = useRouter();
-  const activeSlug = useContinuumStore((s) => s.activeResonanceSlug);
-  const triggerResonance = useContinuumStore((s) => s.triggerResonance);
-  const sanctuaryOpen = useContinuumStore((s) => s.sanctuaryDepth > 0);
-  const [announcement, setAnnouncement] = useState('');
+  const activeSlug = useContinuumSelector((s) => s.activeResonanceSlug);
+  const sanctuaryOpen = useContinuumSelector((s) => s.sanctuaryDepth > 0);
+  const activeFlightRef = useRef<BridgeNavigationHandle | null>(null);
 
   const activeThread: ResonanceThread | undefined = activeSlug
     ? RESONANCE_THREADS.find(
@@ -48,32 +51,31 @@ export function PlateauAnchors() {
     : undefined;
 
   useEffect(() => {
-    if (!activeThread) return;
-    const timer = setTimeout(() => {
-      setAnnouncement(
-        `Resonancia activa: ${activeThread.title}. ${activeThread.synthesis}`,
-      );
-    }, 220);
-    return () => clearTimeout(timer);
-  }, [activeThread]);
+    return () => {
+      activeFlightRef.current?.cancel();
+      activeFlightRef.current = null;
+    };
+  }, []);
 
   const emitWave = (thread: ResonanceThread) => {
     const firstSlug = thread.nodeSlugs[0] ?? 'citizenaudit';
     const coords = NODE_COORDS[firstSlug] ?? { x: 0, z: 4.8 };
-    triggerResonance(thread.id);
+    continuumStore.triggerResonance(thread.id);
     window.dispatchEvent(
       new CustomEvent('continuum:wave', { detail: coords }),
     );
   };
 
   const handleJump = (slug: string) => {
+    activeFlightRef.current?.cancel();
     const href = resolveNodeHref(slug);
     const reduced =
       window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
       window.innerWidth < 768;
-    bridgeNavigate({
+
+    activeFlightRef.current = bridgeNavigate({
       href,
-      navigate: (target) => router.push(target as never),
+      navigate: (target) => router.push(target as Route),
       isMobileOrReducedMotion: reduced,
       flightDurationMs: 280,
       onStartFlight: () => {
@@ -89,7 +91,7 @@ export function PlateauAnchors() {
     <section
       aria-labelledby="resonancias-heading"
       inert={sanctuaryOpen || undefined}
-      className="border border-[var(--surface-border)] bg-sanctuary/92 p-5 sm:p-7 space-y-5"
+      className="border border-[var(--surface-border-strong)] bg-territory/76 backdrop-blur-md p-5 sm:p-7 space-y-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -106,15 +108,19 @@ export function PlateauAnchors() {
         {activeThread && (
           <button
             type="button"
-            onClick={() => triggerResonance(null)}
-            className="mono-tabular text-xs uppercase tracking-wider text-ink-muted hover:text-ink border border-[var(--surface-border)] px-3 py-1.5 cursor-pointer"
+            onClick={() => continuumStore.triggerResonance(null)}
+            className="mono-tabular text-xs uppercase tracking-wider text-ink-muted hover:text-ink border border-[var(--surface-border)] px-3 py-2 min-h-[40px] cursor-pointer"
           >
             Limpiar onda
           </button>
         )}
       </div>
 
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Emitir onda de resonancia">
+      <div
+        className="flex flex-wrap gap-2"
+        role="group"
+        aria-label="Emitir onda de resonancia"
+      >
         {RESONANCE_THREADS.map((thread) => {
           const isActive = activeThread?.id === thread.id;
           return (
@@ -123,7 +129,7 @@ export function PlateauAnchors() {
               type="button"
               aria-pressed={isActive}
               onClick={() => emitWave(thread)}
-              className={`mono-tabular px-3 py-2 text-xs border transition-colors cursor-pointer min-h-[40px] ${
+              className={`mono-tabular px-3 py-2 text-xs border transition-colors cursor-pointer min-h-[44px] ${
                 isActive
                   ? 'border-monet bg-monet/20 text-ink'
                   : 'border-[var(--surface-border)] text-ink-secondary hover:border-monet hover:text-ink'
@@ -155,7 +161,7 @@ export function PlateauAnchors() {
                   key={slug}
                   type="button"
                   onClick={() => handleJump(slug)}
-                  className="mono-tabular border border-monet/60 px-3 py-1.5 text-xs text-ink hover:bg-monet/15 transition-colors cursor-pointer min-h-[36px]"
+                  className="mono-tabular border border-monet/60 px-3 py-2 text-xs text-ink hover:bg-monet/15 transition-colors cursor-pointer min-h-[44px]"
                 >
                   Abrir {resolveNodeLabel(slug)} →
                 </button>
@@ -164,12 +170,11 @@ export function PlateauAnchors() {
           </>
         ) : (
           <p className="text-xs sm:text-sm text-ink-muted">
-            Selecciona cualquier hilo para emitir una onda física sobre el
+            Selecciona cualquier hilo para emitir una onda dorada sobre el
             relieve de basalto y revelar las conexiones reales entre obras y
             lentes.
           </p>
         )}
-        <span className="sr-only">{announcement}</span>
       </div>
     </section>
   );

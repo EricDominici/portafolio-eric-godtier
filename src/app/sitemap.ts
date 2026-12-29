@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next';
 import { getVerifiedInfluences, getVerifiedWorks } from '@/data/continuum';
+import { SNAPSHOT_ESSAYS } from '@/lib/essays';
 
 const BASE_URL = 'https://ericdominici.com';
 
@@ -22,6 +23,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.8,
   }));
 
+  const essayRoutes: MetadataRoute.Sitemap = SNAPSHOT_ESSAYS.map((essay) => ({
+    url: `${BASE_URL}/escritos/${essay.slug}`,
+    lastModified: now,
+    changeFrequency: 'monthly',
+    priority: 0.75,
+  }));
+
   const influenceRoutes: MetadataRoute.Sitemap = getVerifiedInfluences().map(
     (lens) => ({
       url: `${BASE_URL}/influencias/${lens.slug}`,
@@ -31,5 +39,5 @@ export default function sitemap(): MetadataRoute.Sitemap {
     }),
   );
 
-  return [...staticRoutes, ...workRoutes, ...influenceRoutes];
+  return [...staticRoutes, ...workRoutes, ...essayRoutes, ...influenceRoutes];
 }

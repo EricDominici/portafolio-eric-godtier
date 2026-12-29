@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export interface WaterUniforms {
+export interface WaterUniforms extends Record<string, THREE.IUniform> {
   uTime: { value: number };
   uSunDir: { value: THREE.Vector3 };
   uSunColor: { value: THREE.Color };
@@ -14,8 +14,9 @@ export interface WaterUniforms {
 }
 
 /**
- * Agua oscura de basalto con soporte dual Tier 2 (planar RT 0.45x a 30Hz)
- * y Tier 1 (reflejo analítico + distorsión sin recompilar shaders).
+ * Agua oscura de basalto en espacio lineal HDR con AgXToneMapping + sRGB unificados:
+ * - Tier 2: reflejo planar RT HalfFloat 0.45x a 30Hz + depth-blur
+ * - Tier 1: reflejo analítico con silueta de terrazas + canal dorado (cero recompilación)
  */
 export function createWaterMaterial(
   sunDir: THREE.Vector3,
@@ -28,9 +29,9 @@ export function createWaterMaterial(
   const uniforms: WaterUniforms = {
     uTime: { value: 0 },
     uSunDir: { value: sunDir.clone().normalize() },
-    uSunColor: { value: new THREE.Color('#e2c493') },
-    uHorizonColor: { value: new THREE.Color('#b6a58c') },
-    uDeepColor: { value: new THREE.Color('#0f0e0c') },
+    uSunColor: { value: new THREE.Color('#e6c998') },
+    uHorizonColor: { value: new THREE.Color('#bfb099') },
+    uDeepColor: { value: new THREE.Color('#0c0b0a') },
     uPlanarMap: { value: null },
     uTextureMatrix: { value: new THREE.Matrix4() },
     uUsePlanar: { value: 1.0 },
@@ -39,7 +40,8 @@ export function createWaterMaterial(
   };
 
   const material = new THREE.ShaderMaterial({
-    uniforms: uniforms as unknown as Record<string, THREE.IUniform>,
+    toneMapped: true,
+    uniforms,
     vertexShader: /* glsl */ `
       uniform mat4 uTextureMatrix;
       varying vec3 vWorldPos;
@@ -70,13 +72,13 @@ export function createWaterMaterial(
         return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
       }
 
-      // Perturbación suave de 2 octavas horizontales (ondas calmas de kv01)
       vec2 waterRipples(vec2 xz, float t) {
         float w1 = sin(xz.y * 2.8 + t * 0.45 + sin(xz.x * 0.65) * 1.1);
         float w2 = cos(xz.y * 5.4 - t * 0.32 + xz.x * 0.9);
-        float nx = (w1 * 0.35 + w2 * 0.25) * uRippleStrength;
-        float nz = (w1 * 0.65 + w2 * 0.45) * uRippleStrength;
-        return vec2(nx, nz);
+        return vec2(
+          (w1 * 0.35 + w2 * 0.25) * uRippleStrength,
+          (w1 * 0.65 + w2 * 0.45) * uRippleStrength
+        );
       }
 
       void main() {
@@ -87,46 +89,43 @@ export function createWaterMaterial(
         vec2 ripple = waterRipples(vWorldPos.xz, uTime);
         vec3 N = normalize(vec3(ripple.x * 1.4, 1.0, ripple.y * 2.2));
 
-        // Fresnel de Schlick (F0 = 0.025 para agua calma)
         float ndotv = clamp(dot(N, V), 0.0, 1.0);
         float fresnel = 0.025 + (1.0 - 0.025) * pow(1.0 - ndotv, uFresnelPower);
+        float channelFactor = smoothstep(5.8, 1.4, abs(vWorldPos.x));
 
-        // Reflejo planar real (Tier 2) o analítico (Tier 1)
         vec3 reflColor;
         if (uUsePlanar > 0.5) {
           vec2 projUv = vReflectUv.xy / max(vReflectUv.w, 0.0001);
           float distAtten = clamp(dist / 28.0, 0.18, 1.0);
           vec2 distortedUv = clamp(projUv + ripple * (0.55 + 0.65 * distAtten), 0.002, 0.998);
-          // Suavizado ligero dependiente de distancia (depth-blur barato en 3 taps)
-          float blur = 0.0022 * distAtten;
+          float blur = 0.002 * distAtten;
           vec3 r0 = texture2D(uPlanarMap, distortedUv).rgb;
           vec3 r1 = texture2D(uPlanarMap, clamp(distortedUv + vec2(blur, 0.0), 0.002, 0.998)).rgb;
           vec3 r2 = texture2D(uPlanarMap, clamp(distortedUv - vec2(blur, 0.0), 0.002, 0.998)).rgb;
           reflColor = (r0 * 0.5 + r1 * 0.25 + r2 * 0.25);
         } else {
-          float horizonMix = smoothstep(4.0, 34.0, dist);
-          reflColor = mix(uDeepColor * 1.8, uHorizonColor * 0.72, horizonMix);
+          // Tier 1 analítico: silueta oscura bajo las pirámides + cielo reflejado en el canal central
+          float horizonMix = smoothstep(4.0, 32.0, dist);
+          vec3 canalSky = mix(uDeepColor * 2.4, uHorizonColor * 0.85, horizonMix);
+          reflColor = mix(uDeepColor * 0.65, canalSky, channelFactor);
         }
 
-        // Columna especular solar alargada Monet (#D9B682) por el canal central
         vec3 L = normalize(uSunDir);
         vec3 H = normalize(L + V);
-        float spec = pow(max(dot(N, H), 0.0), 72.0) * 0.55;
-        float broadGlow = pow(max(dot(N, H), 0.0), 10.0) * 0.22;
+        float spec = pow(max(dot(N, H), 0.0), 76.0) * 0.65;
+        float broadGlow = pow(max(dot(N, H), 0.0), 10.0) * 0.24;
 
-        // Oscurecimiento natural en bordes laterales (absorción bajo los estratos)
-        float channelFactor = smoothstep(6.2, 1.4, abs(vWorldPos.x));
         vec3 baseWater = mix(uDeepColor * 0.55, uDeepColor * 0.95, channelFactor);
+        vec3 color = mix(baseWater, reflColor, clamp(fresnel * 0.88 + 0.30, 0.0, 0.92));
+        color += uSunColor * (spec * 0.78 + broadGlow * channelFactor);
 
-        vec3 color = mix(baseWater, reflColor, clamp(fresnel * 0.86 + 0.34, 0.0, 0.92));
-        color += uSunColor * (spec * 0.75 + broadGlow * channelFactor);
-
-        // Niebla de horizonte solo en agua muy lejana para preservar reflejos oscuros en primer plano
         float horizonFog = smoothstep(26.0, 62.0, dist);
         color = mix(color, uHorizonColor * 0.92, horizonFog * 0.78);
 
-        float dither = (ign(gl_FragCoord.xy) - 0.5) / 255.0;
-        gl_FragColor = vec4(color + dither, 1.0);
+        gl_FragColor = vec4(color, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        gl_FragColor.rgb += (ign(gl_FragCoord.xy) - 0.5) / 255.0;
       }
     `,
   });

@@ -13,12 +13,11 @@ export interface BasaltUniforms {
 }
 
 /**
- * Material PBR de basalto volcánico extendido vía onBeforeCompile + customProgramCacheKey:
- * - Micro-roughness procedural 3D (2 octavas)
- * - Banda húmeda capilar en línea de agua (y < 0.28)
- * - AO analítico de contacto + juntas sutiles de estrato
- * - Rim lighting direccional Monet
- * - Height Fog + Mie in-scattering sincronizado con el cielo
+ * Material PBR de basalto volcánico (onBeforeCompile + customProgramCacheKey):
+ * - 1 sola evaluación fbm2 por fragmento reutilizada para albedo, roughness y bump (dFdx/dFdy)
+ * - Banda húmeda capilar en línea de agua (y < 0.28) + AO analítico de contacto
+ * - Rim lighting direccional Monet real
+ * - Height Fog + Mie in-scattering inyectado ANTES de AgXToneMapping (#include <fog_fragment>)
  * - Onda de interferencia física en vertex shader
  */
 export function createBasaltMaterial(
@@ -36,7 +35,7 @@ export function createBasaltMaterial(
     uSunColor: { value: new THREE.Color('#e0c394') },
     uFogDensity: { value: fogDensity },
     uFogHeightFalloff: { value: fogHeightFalloff },
-    uWaveOrigin: { value: new THREE.Vector2(0, 4.2) },
+    uWaveOrigin: { value: new THREE.Vector2(0, 4.8) },
     uWaveTime: { value: 0 },
     uWaveDuration: { value: 1.8 },
     uWaveAmplitude: { value: waveAmplitude },
@@ -44,11 +43,11 @@ export function createBasaltMaterial(
 
   const material = new THREE.MeshStandardMaterial({
     color: new THREE.Color('#34312d'),
-    roughness: 0.86,
-    metalness: 0.04,
+    roughness: 0.85,
+    metalness: 0.05,
   });
 
-  material.customProgramCacheKey = () => 'continuum-basalt-v1';
+  material.customProgramCacheKey = () => 'continuum-basalt-v2-agx';
 
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
@@ -114,7 +113,7 @@ export function createBasaltMaterial(
           vec3 i = floor(p);
           vec3 f = fract(p);
           f = f * f * (3.0 - 2.0 * f);
-          float n000 = hash31(i + vec3(0.0, 0.0, 0.0));
+          float n000 = hash31(i);
           float n100 = hash31(i + vec3(1.0, 0.0, 0.0));
           float n010 = hash31(i + vec3(0.0, 1.0, 0.0));
           float n110 = hash31(i + vec3(1.0, 1.0, 0.0));
@@ -122,13 +121,11 @@ export function createBasaltMaterial(
           float n101 = hash31(i + vec3(1.0, 0.0, 1.0));
           float n011 = hash31(i + vec3(0.0, 1.0, 1.0));
           float n111 = hash31(i + vec3(1.0, 1.0, 1.0));
-          float nx00 = mix(n000, n100, f.x);
-          float nx10 = mix(n010, n110, f.x);
-          float nx01 = mix(n001, n101, f.x);
-          float nx11 = mix(n011, n111, f.x);
-          float nxy0 = mix(nx00, nx10, f.y);
-          float nxy1 = mix(nx01, nx11, f.y);
-          return mix(nxy0, nxy1, f.z);
+          return mix(
+            mix(mix(n000, n100, f.x), mix(n010, n110, f.x), f.y),
+            mix(mix(n001, n101, f.x), mix(n011, n111, f.x), f.y),
+            f.z
+          );
         }
 
         float fbm2(vec3 p) {
@@ -140,45 +137,57 @@ export function createBasaltMaterial(
         '#include <color_fragment>',
         /* glsl */ `
         #include <color_fragment>
-        float grain = fbm2(vWorldPos * vec3(1.8, 3.8, 1.8));
-        float strataBand = smoothstep(0.0, 0.14, fract(vWorldPos.y / 0.36));
-        float contactAO = mix(0.56, 1.0, smoothstep(0.0, 0.42, vWorldPos.y));
+        // 1 sola evaluación de fbm2 por fragmento reutilizada en albedo, roughness y bump
+        float basaltGrain = fbm2(vWorldPos * vec3(1.9, 3.6, 1.9));
+        float strataBand = smoothstep(0.0, 0.14, fract(vWorldPos.y / 0.28));
+        float contactAO = mix(0.54, 1.0, smoothstep(0.0, 0.42, vWorldPos.y));
         float wetBand = 1.0 - smoothstep(0.0, 0.28, vWorldPos.y);
 
-        diffuseColor.rgb *= mix(0.84, 1.12, grain);
-        diffuseColor.rgb *= mix(0.82, 1.0, strataBand);
+        diffuseColor.rgb *= mix(0.84, 1.14, basaltGrain);
+        diffuseColor.rgb *= mix(0.80, 1.0, strataBand);
         diffuseColor.rgb *= contactAO;
-        diffuseColor.rgb *= mix(1.0, 0.58, wetBand);
-
-        // Brillo cálido sutil al pasar una onda de interferencia
-        diffuseColor.rgb += uSunColor * max(vWaveLift, 0.0) * 0.32;
+        diffuseColor.rgb *= mix(1.0, 0.56, wetBand);
+        diffuseColor.rgb += uSunColor * max(vWaveLift, 0.0) * 0.55;
         `,
       )
       .replace(
         '#include <roughnessmap_fragment>',
         /* glsl */ `
         #include <roughnessmap_fragment>
-        float stoneMicro = fbm2(vWorldPos * 3.2);
-        float wetMeniscus = 1.0 - smoothstep(0.0, 0.28, vWorldPos.y);
-        roughnessFactor = mix(0.62, 0.93, stoneMicro);
-        roughnessFactor = mix(roughnessFactor, 0.18, wetMeniscus);
+        roughnessFactor = mix(0.56, 0.92, basaltGrain);
+        roughnessFactor = mix(roughnessFactor, 0.16, wetBand);
         `,
       )
       .replace(
-        '#include <dithering_fragment>',
+        '#include <normal_fragment_maps>',
         /* glsl */ `
-        // Fresnel rim lighting cálido + Height Fog + Mie in-scattering sincronizado con el cielo
+        #include <normal_fragment_maps>
+        // Micro-relieve / bump procedural usando derivadas en espacio pantalla sin lookups extra
+        vec3 dPosX = dFdx(vWorldPos);
+        vec3 dPosY = dFdy(vWorldPos);
+        float dGrainX = dFdx(basaltGrain);
+        float dGrainY = dFdy(basaltGrain);
+        normal = normalize(normal - (dPosX * dGrainX + dPosY * dGrainY) * 0.45);
+        `,
+      )
+      .replace(
+        '#include <fog_fragment>',
+        /* glsl */ `
+        // Rim lighting direccional Monet + Height Fog ANTES de AgXToneMapping
         vec3 viewDirW = normalize(cameraPosition - vWorldPos);
         float camDist = length(cameraPosition - vWorldPos);
         float sunAlign = max(dot(-viewDirW, normalize(uSunDir)), 0.0);
 
+        float fresnelRim = pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), 3.0);
+        gl_FragColor.rgb += uSunColor * fresnelRim * (0.08 + 0.18 * sunAlign);
+
         float heightFactor = exp(-max(vWorldPos.y, 0.0) * uFogHeightFalloff);
         float fogAmount = 1.0 - exp(-camDist * uFogDensity * (0.45 + 0.55 * heightFactor));
-        fogAmount = clamp(fogAmount, 0.0, 0.92);
+        fogAmount = clamp(fogAmount, 0.0, 0.90);
 
-        vec3 fogCol = mix(uFogColor, uSunColor, pow(sunAlign, 4.0) * 0.55);
+        vec3 fogCol = mix(uFogColor, uSunColor, pow(sunAlign, 4.0) * 0.48);
         gl_FragColor.rgb = mix(gl_FragColor.rgb, fogCol, fogAmount);
-        #include <dithering_fragment>
+        #include <fog_fragment>
         `,
       );
   };

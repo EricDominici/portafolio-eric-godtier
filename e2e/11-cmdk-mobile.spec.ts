@@ -1,12 +1,12 @@
 import { test, expect } from '@playwright/test';
 
 test.describe('11 — Paleta cmdk + MobileDock (>= 48px, input 16px anti-zoom iOS)', () => {
-  test('abre cmdk desde MobileDock, verifica input 16px y navega a CitizenAudit', async ({
+  test('abre cmdk desde MobileDock en iPhone 14 WebKit, verifica input 16px y busca ensayos + obras', async ({
     page,
   }, testInfo) => {
     test.skip(
-      testInfo.project.name !== 'mobile-390',
-      'Solo aplica a mobile-390',
+      testInfo.project.name !== 'iphone-14-webkit',
+      'Solo aplica a iPhone 14 WebKit',
     );
 
     await page.goto('/');
@@ -20,7 +20,7 @@ test.describe('11 — Paleta cmdk + MobileDock (>= 48px, input 16px anti-zoom iO
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(48);
 
     await searchBtn.click();
-    const input = page.getByPlaceholder(/Buscar obra, lente o acción/i);
+    const input = page.getByPlaceholder(/Buscar obra, ensayo, lente o acción/i);
     await expect(input).toBeVisible();
 
     const fontSize = await input.evaluate(

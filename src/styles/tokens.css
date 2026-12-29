@@ -16,6 +16,11 @@
   --ink-secondary: oklch(84% 0.014 82); /* #CFCAC1 · Lc -73.9 */
   --ink-muted: oklch(78% 0.014 82); /* #BCB7AE · Lc -62.9 */
 
+  /* Tokens semánticos de estado (calibrados para Dark Editorial) */
+  --status-ok-bg: oklch(25% 0.045 155);
+  --status-ok-ink: oklch(86% 0.11 155);
+  --status-ok-border: oklch(52% 0.11 155);
+
   /* Luz rasante Monet y pigmentos minerales de las 4 mesetas */
   --accent-monet: oklch(80.5% 0.088 76); /* #D9B682 */
   --plateau-m1: oklch(65.5% 0.115 52); /* #C87D55 Bronce */
@@ -29,17 +34,26 @@
   --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Modo Papel — Polaridad positiva con suavizado asimétrico (auto en light) */
-[data-reading-mode='paper'] {
+/*
+ * Modo Papel ACOTADO estrictamente a contenedores editoriales (.folio-ramp).
+ * Jamás invierte --ink-primary global sobre --surface-territory oscuro (#161513).
+ */
+[data-reading-mode='paper'] .folio-ramp,
+.folio-ramp[data-reading-mode='paper'] {
   --surface-sanctuary: oklch(92.72% 0.0178 81.3); /* #EDE6DA */
   --surface-elevated: oklch(88.8% 0.016 81.5); /* #E2D9C9 */
-  --surface-border: color-mix(in oklch, oklch(19.61% 0.0042 84.6) 15%, transparent);
-  --surface-border-strong: color-mix(in oklch, oklch(19.61% 0.0042 84.6) 32%, transparent);
+  --surface-border: color-mix(in oklch, oklch(19.61% 0.0042 84.6) 16%, transparent);
+  --surface-border-strong: color-mix(in oklch, oklch(19.61% 0.0042 84.6) 34%, transparent);
 
   --ink-primary: oklch(19.61% 0.0042 84.6); /* #161513 · Lc +90.6 */
-  --ink-secondary: oklch(35% 0.014 82); /* #3E3A32 · Lc +81.8 */
-  --ink-muted: oklch(51% 0.014 82); /* #6A655D · Lc +64.6 */
-  --accent-monet: oklch(54% 0.105 64); /* Dorado tostado legible sobre papel */
+  --ink-secondary: oklch(31% 0.014 82); /* #34302A · Lc +84.5 */
+  --ink-muted: oklch(40% 0.014 82); /* #4B463F · Lc +76.4 */
+  --accent-monet: oklch(34% 0.105 60); /* Dorado tostado alto contraste (>= 7.5:1 sobre papel) */
+
+  /* Tokens semánticos de estado calibrados sobre papel claro #EDE6DA */
+  --status-ok-bg: oklch(88% 0.045 155);
+  --status-ok-ink: oklch(26% 0.095 155);
+  --status-ok-border: oklch(42% 0.095 155);
 
   -webkit-font-smoothing: auto;
   -moz-osx-font-smoothing: auto;
@@ -55,6 +69,8 @@
 .folio-ramp {
   background-color: var(--surface-sanctuary);
   color: var(--ink-primary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   transition:
     background-color var(--ramp-photopic) var(--ease-editorial),
     color var(--ramp-photopic) var(--ease-editorial),

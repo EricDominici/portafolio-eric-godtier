@@ -1,4 +1,5 @@
 import { onCLS, onINP, onLCP, type Metric } from 'web-vitals';
+import { continuumStore } from '@/lib/engineBridge';
 
 export interface TelemetrySnapshot {
   lcpMs: number | null;
@@ -68,16 +69,18 @@ export function startLiveTelemetry(
   } else {
     let last = performance.now();
     const monitor = (now: number) => {
-      const delta = now - last;
-      last = now;
-      if (delta > 50) {
-        state.longFramesCount += 1;
-        state.maxFrameBlockMs = Math.max(
-          state.maxFrameBlockMs,
-          Math.round(delta),
-        );
-        emit();
+      if (continuumStore.getState().sanctuaryDepth === 0) {
+        const delta = now - last;
+        if (delta > 50) {
+          state.longFramesCount += 1;
+          state.maxFrameBlockMs = Math.max(
+            state.maxFrameBlockMs,
+            Math.round(delta),
+          );
+          emit();
+        }
       }
+      last = now;
       rafId = requestAnimationFrame(monitor);
     };
     rafId = requestAnimationFrame(monitor);

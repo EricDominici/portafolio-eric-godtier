@@ -98,7 +98,7 @@ export default function RootLayout({
           Saltar al contenido principal
         </a>
         <EngineHost />
-        {children}
+        <div id="app-shell">{children}</div>
         {sanctuary}
         <FrontierChrome />
       </body>

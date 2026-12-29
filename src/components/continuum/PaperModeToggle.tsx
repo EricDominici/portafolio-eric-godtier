@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 
 const STORAGE_KEY = 'continuum-reading-mode';
 const EVENT_NAME = 'continuum-reading-mode-change';
@@ -26,7 +26,18 @@ function subscribe(callback: () => void): () => void {
   };
 }
 
+function applyFolioMode(el: HTMLElement | null, mode: ReadingMode): void {
+  const folio = el?.closest<HTMLElement>('.folio-ramp');
+  if (!folio) return;
+  if (mode === 'paper') {
+    folio.dataset.readingMode = 'paper';
+  } else {
+    delete folio.dataset.readingMode;
+  }
+}
+
 export function PaperModeToggle() {
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const mode = useSyncExternalStore<ReadingMode>(
     subscribe,
     readStoredMode,
@@ -34,12 +45,16 @@ export function PaperModeToggle() {
   );
 
   useEffect(() => {
-    document.documentElement.dataset.readingMode = mode;
+    const button = buttonRef.current;
+    applyFolioMode(button, mode);
+    return () => {
+      applyFolioMode(button, 'dark');
+    };
   }, [mode]);
 
   const toggleMode = () => {
     const next: ReadingMode = mode === 'dark' ? 'paper' : 'dark';
-    document.documentElement.dataset.readingMode = next;
+    applyFolioMode(buttonRef.current, next);
     try {
       window.localStorage.setItem(STORAGE_KEY, next);
     } catch {
@@ -52,6 +67,7 @@ export function PaperModeToggle() {
 
   return (
     <button
+      ref={buttonRef}
       type="button"
       onClick={toggleMode}
       aria-pressed={isPaper}

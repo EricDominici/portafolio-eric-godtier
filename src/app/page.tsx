@@ -10,7 +10,7 @@ import { ActiveTrace } from '@/components/continuum/ActiveTrace';
 import { PlateauAnchors } from '@/components/continuum/PlateauAnchors';
 import { PeakEndMirror } from '@/components/continuum/PeakEndMirror';
 import { HeaderFrontierTriggers } from '@/components/frontier/HeaderFrontierTriggers';
-import { ZeroLossLedger } from '@/components/frontier/ZeroLossLedger';
+import { ZeroLossLedgerDeferred } from '@/components/frontier/ZeroLossLedgerDeferred';
 
 export default async function HomePage() {
   const verifiedWorks = getVerifiedWorks();
@@ -178,12 +178,16 @@ export default async function HomePage() {
               ))}
             </ul>
 
-            {/* Artefacto Ejecutable promovido a portada */}
-            <div className="space-y-3">
-              <p className="mono-tabular text-xs uppercase tracking-[0.2em] text-monet px-1">
-                Prueba en vivo · Sabotea una arquitectura de cero pérdida
-              </p>
-              <ZeroLossLedger />
+            {/* Artefacto Ejecutable promovido a portada (lazy below-the-fold + eyebrow con scrim oscuro AA/APCA) */}
+            <div className="border border-[var(--surface-border-strong)] bg-territory/90 backdrop-blur-md">
+              <div className="border-b border-[var(--surface-border)] bg-sanctuary/95 px-4 py-2.5 sm:px-6">
+                <p className="mono-tabular text-xs uppercase tracking-[0.2em] text-monet">
+                  Prueba en vivo · Sabotea una arquitectura de cero pérdida
+                </p>
+              </div>
+              <div className="p-0">
+                <ZeroLossLedgerDeferred />
+              </div>
             </div>
           </section>
 

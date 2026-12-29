@@ -6,7 +6,7 @@
         "http://127.0.0.1:3100/obras",
         "http://127.0.0.1:3100/obras/citizenaudit"
       ],
-      "numberOfRuns": 1,
+      "numberOfRuns": 3,
       "settings": {
         "preset": "desktop",
         "chromeFlags": "--headless=new --no-sandbox"

@@ -47,8 +47,7 @@ export function ZeroLossLedger() {
 
     const styles = window.getComputedStyle(canvas);
     const isPaper =
-      document.documentElement.dataset.readingMode === 'paper' &&
-      canvas.closest('.folio-ramp') !== null;
+      canvas.closest('.folio-ramp[data-reading-mode="paper"]') !== null;
 
     const labelColor =
       styles.getPropertyValue('--ink-muted').trim() ||

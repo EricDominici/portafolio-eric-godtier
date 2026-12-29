@@ -80,6 +80,35 @@ test.describe('06 — Prueba Binaria #7: WCAG 2.2 AA, APCA, Modo Papel, Modales,
         )
         .toBe(true);
       await expectZeroSevereAxe(page, '@sanctuary Modo Papel');
+      // Verificar aislamiento estricto: data-reading-mode="paper" SOLO en el folio del santuario, nunca en <html> ni afectando "/"
+      const isolation = await page.evaluate(() => {
+        const htmlAttr = document.documentElement.dataset.readingMode ?? null;
+        const dialogAttr =
+          document
+            .querySelector('[role="dialog"]')
+            ?.getAttribute('data-reading-mode') ?? null;
+        const homeH1 = document.querySelector('#app-shell h1');
+        const homeH1Color = homeH1
+          ? window.getComputedStyle(homeH1).color
+          : '';
+        return { htmlAttr, dialogAttr, homeH1Color };
+      });
+      expect(isolation.htmlAttr).toBeNull();
+      expect(isolation.dialogAttr).toBe('paper');
+      // #EDE6DA (tinta clara en Dark Editorial) debe seguir siendo clara en "/" detrás del scrim
+      const homeNums = isolation.homeH1Color.match(/\d+(\.\d+)?/g)?.map(Number) ?? [0];
+      const homeFirst = homeNums[0] ?? 0;
+      const isHomeStillLight = isolation.homeH1Color.startsWith('lab(')
+        ? homeFirst > 85
+        : isolation.homeH1Color.startsWith('oklch(') ||
+            isolation.homeH1Color.startsWith('oklab(')
+          ? homeFirst > 0.85
+          : homeFirst > 210;
+      expect(
+        isHomeStillLight,
+        `El texto de "/" se oscureció con Modo Papel abierto: ${isolation.homeH1Color}`,
+      ).toBe(true);
+
       await page.screenshot({
         path: path.join(ARTIFACT_DIR, 'final_sanctuary_paper_mode.png'),
       });

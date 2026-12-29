@@ -30,6 +30,28 @@ function resolveNodeHref(slug: string): Route {
   return '/obras';
 }
 
+function buildHarmonicWavePath(
+  phaseShift: number,
+  amplitude: number,
+  frequency: number,
+): string {
+  const points: string[] = [];
+  const steps = 32;
+  for (let i = 0; i <= steps; i += 1) {
+    const t = i / steps;
+    const x = Number((t * 640).toFixed(1));
+    const envelope = Math.sin(t * Math.PI);
+    const y = Number(
+      (
+        24 -
+        Math.sin(t * Math.PI * frequency + phaseShift) * amplitude * envelope
+      ).toFixed(1),
+    );
+    points.push(`${i === 0 ? 'M' : 'L'}${x} ${y}`);
+  }
+  return points.join(' ');
+}
+
 function resolveNodeLabel(slug: string): string {
   return getWorkBySlug(slug)?.name ?? getInfluenceBySlug(slug)?.name ?? slug;
 }
@@ -44,11 +66,13 @@ export function PlateauAnchors() {
   const sanctuaryOpen = useContinuumSelector((s) => s.sanctuaryDepth > 0);
   const activeFlightRef = useRef<BridgeNavigationHandle | null>(null);
 
-  const activeThread: ResonanceThread | undefined = activeSlug
-    ? RESONANCE_THREADS.find(
+  const activeThreadIndex = activeSlug
+    ? RESONANCE_THREADS.findIndex(
         (t) => t.id === activeSlug || t.nodeSlugs.includes(activeSlug),
       )
-    : undefined;
+    : -1;
+  const activeThread: ResonanceThread | undefined =
+    activeThreadIndex >= 0 ? RESONANCE_THREADS[activeThreadIndex] : undefined;
 
   useEffect(() => {
     return () => {
@@ -140,6 +164,85 @@ export function PlateauAnchors() {
           );
         })}
       </div>
+
+      {activeThread && (
+        <div className="pt-1" aria-hidden="true">
+          <svg
+            key={activeThread.id}
+            data-resonance-wave="true"
+            viewBox="0 0 640 48"
+            preserveAspectRatio="none"
+            className="w-full h-12 block overflow-visible"
+            aria-hidden="true"
+          >
+            <line
+              x1="0"
+              y1="24"
+              x2="640"
+              y2="24"
+              stroke="var(--surface-border)"
+              strokeWidth="1"
+              strokeDasharray="3 5"
+            />
+            <path
+              d={buildHarmonicWavePath(
+                activeThreadIndex * 0.75 + 1.1,
+                14,
+                3.2,
+              )}
+              fill="none"
+              stroke="var(--accent-monet)"
+              strokeOpacity="0.38"
+              strokeWidth="1.15"
+              strokeLinecap="round"
+              className="resonance-wave-path"
+            />
+            <path
+              d={buildHarmonicWavePath(activeThreadIndex * 0.65, 19, 2.5)}
+              fill="none"
+              stroke="var(--accent-monet)"
+              strokeOpacity="0.92"
+              strokeWidth="1.85"
+              strokeLinecap="round"
+              className="resonance-wave-path"
+            />
+            {activeThread.nodeSlugs.map((slug, idx) => {
+              const count = Math.max(activeThread.nodeSlugs.length, 2);
+              const t = 0.16 + (idx / (count - 1)) * 0.68;
+              const cx = Number((t * 640).toFixed(1));
+              const envelope = Math.sin(t * Math.PI);
+              const cy = Number(
+                (
+                  24 -
+                  Math.sin(t * Math.PI * 2.5 + activeThreadIndex * 0.65) *
+                    19 *
+                    envelope
+                ).toFixed(1),
+              );
+              return (
+                <g key={slug}>
+                  <circle
+                    cx={cx}
+                    cy={cy}
+                    r="8"
+                    fill="var(--accent-monet)"
+                    fillOpacity="0.18"
+                    className="resonance-wave-halo"
+                  />
+                  <circle
+                    cx={cx}
+                    cy={cy}
+                    r="3.2"
+                    fill="var(--accent-monet)"
+                    stroke="var(--surface-territory)"
+                    strokeWidth="1.2"
+                  />
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+      )}
 
       <div
         className="border-t border-[var(--surface-border)] pt-4 flex flex-wrap items-center justify-between gap-4"

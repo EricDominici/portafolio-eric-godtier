@@ -21,7 +21,9 @@ export function ActiveTrace() {
       <span>
         Trazo activo · {visitedCount}{' '}
         {visitedCount === 1 ? 'lugar' : 'lugares'}
-        {resonanceCount > 0 ? ` · ${resonanceCount} resonancias` : ''}
+        {resonanceCount > 0
+          ? ` · ${resonanceCount} ${resonanceCount === 1 ? 'resonancia' : 'resonancias'}`
+          : ''}
       </span>
     </div>
   );

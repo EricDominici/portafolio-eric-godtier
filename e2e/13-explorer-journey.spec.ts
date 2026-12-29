@@ -42,7 +42,9 @@ test.describe('13 — Prueba Binaria #8: Experiencia Explorador + Capturas Visua
     await threadBtn.scrollIntoViewIfNeeded();
     await threadBtn.click();
     await expect(threadBtn).toHaveAttribute('aria-pressed', 'true');
-    await expect(trace).toContainText('1 resonancias');
+    await expect(trace).toContainText('1 resonancia');
+    await expect(trace).not.toContainText('1 resonancias');
+    await expect(page.locator('[data-resonance-wave="true"]')).toBeVisible();
 
     // Captura 2: Desktop Scroll + Onda + Mesetas abiertas
     await page.screenshot({

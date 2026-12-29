@@ -52,7 +52,9 @@ export function PeakEndMirror() {
               <span>
                 {visitedSlugs.length}{' '}
                 {visitedSlugs.length === 1 ? 'lugar' : 'lugares'}
-                {resonanceCount > 0 ? ` · ${resonanceCount} resonancias` : ''}
+                {resonanceCount > 0
+                  ? ` · ${resonanceCount} ${resonanceCount === 1 ? 'resonancia' : 'resonancias'}`
+                  : ''}
               </span>
             </div>
             <p className="text-xs text-ink-secondary leading-relaxed">

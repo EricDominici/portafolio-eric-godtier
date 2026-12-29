@@ -35,10 +35,9 @@
 }
 
 /*
- * Modo Papel ACOTADO estrictamente a contenedores editoriales (.folio-ramp).
- * Jamás invierte --ink-primary global sobre --surface-territory oscuro (#161513).
+ * Modo Papel ACOTADO estrictamente al contenedor .folio-ramp activo.
+ * Nunca se aplica a document.documentElement ni afecta a "/" detrás del scrim.
  */
-[data-reading-mode='paper'] .folio-ramp,
 .folio-ramp[data-reading-mode='paper'] {
   --surface-sanctuary: oklch(92.72% 0.0178 81.3); /* #EDE6DA */
   --surface-elevated: oklch(88.8% 0.016 81.5); /* #E2D9C9 */
@@ -91,6 +90,37 @@
 
 .sanctuary-enter {
   animation: sanctuary-fade-in var(--transition-fast) var(--ease-editorial) both;
+}
+
+/* Onda dorada de interferencia entre disciplinas (PlateauAnchors) */
+@keyframes resonance-wave-draw {
+  from {
+    stroke-dashoffset: 720;
+    opacity: 0.25;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes resonance-node-pulse {
+  0%,
+  100% {
+    opacity: 0.85;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+.resonance-wave-path {
+  stroke-dasharray: 720;
+  animation: resonance-wave-draw 650ms var(--ease-editorial) both;
+}
+
+.resonance-wave-halo {
+  animation: resonance-node-pulse 2.6s ease-in-out infinite;
 }
 
 /* Reglas tipográficas de lectura editorial */
@@ -148,5 +178,11 @@
 
   .sanctuary-enter {
     animation: none;
+  }
+
+  .resonance-wave-path,
+  .resonance-wave-halo {
+    animation: none;
+    stroke-dasharray: none;
   }
 }

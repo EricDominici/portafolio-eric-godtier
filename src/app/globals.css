@@ -3,13 +3,14 @@
 @theme {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-space), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --font-serif: var(--font-instrument-serif), ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
 
-  /* Colores extraídos del contexto narrativo */
-  --color-brand-space: #050505; /* Negro Espacial */
-  --color-brand-orange: #FF5A00; /* Fuego Insubordinado */
-  --color-brand-cyan: #00F0FF; /* El Vínculo Desechable / Cian Metálico */
-  --color-brand-magenta: #FF0055; /* El Laberinto Conceptual / Fucsia */
-  --color-brand-glass: rgba(255, 255, 255, 0.05); /* La Máscara de Monet */
+  /* Paleta del portafolio */
+  --color-brand-space: #050505;
+  --color-brand-orange: #FF5A00;
+  --color-brand-cyan: #00F0FF;
+  --color-brand-magenta: #FF0055;
+  --color-brand-glass: rgba(255, 255, 255, 0.05);
 }
 
 @layer base {
@@ -18,14 +19,15 @@
     --foreground: #ffffff;
   }
 
-  html, body {
+  html,
+  body {
     background-color: var(--background);
     color: var(--foreground);
-    overscroll-behavior: none; /* Prevenir bounce en MacOS para Lenis */
+    overscroll-behavior: none;
   }
 
-  /* Utilidades para Lenis */
-  html.lenis, html.lenis body {
+  html.lenis,
+  html.lenis body {
     height: auto;
   }
 
@@ -46,8 +48,21 @@
   }
 }
 
-/* Ocultar barra de scroll nativa para mayor inmersión */
+/* Scrollbar sutil y accesible en dark mode (sin ocultar la referencia visual) */
 ::-webkit-scrollbar {
-  width: 0px;
-  background: transparent;
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #050505;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 240, 255, 0.45);
 }
